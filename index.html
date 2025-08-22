@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0b1020" />
+  <title>Schul-Timer</title>
+  <style>
+    :root{
+      --bg: #0b1020;
+      --bg-2: #0f1630;
+      --fg: #ffffff;
+      --muted: #c4c8d1;
+      --accent: #22c55e;
+      --danger: #ef4444;
+      --shadow: 0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.06);
+      --radius: 18px;
+    }
+
+    *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color: var(--fg);
+      background:
+        radial-gradient(1200px 800px at 85% -10%, #27406b55, transparent 60%),
+        radial-gradient(1200px 800px at -10% 110%, #207a6b33, transparent 60%),
+        linear-gradient(180deg, var(--bg), var(--bg-2));
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding: calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 16px)
+               calc(env(safe-area-inset-bottom) + 16px) calc(env(safe-area-inset-left) + 16px);
+    }
+
+    .app{
+      width: min(960px, 100%);
+      display:flex;
+      flex-direction:column;
+      gap: 18px;
+    }
+
+    header{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .title{
+      font-weight:800;
+      letter-spacing:.2px;
+      font-size: clamp(18px, 3vw, 24px);
+      opacity:.95;
+    }
+    .badges{
+      display:flex; gap:10px; flex-wrap:wrap;
+    }
+    .badge{
+      padding:6px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.12);
+      color: var(--muted);
+      backdrop-filter: blur(6px);
+    }
+
+    .timer-card{
+      border-radius: var(--radius);
+      padding: clamp(16px, 4vw, 28px);
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.02));
+      border: 1px solid rgba(255,255,255,.12);
+      box-shadow: var(--shadow);
+      display:grid;
+      grid-template-columns: 1fr;
+      gap: clamp(16px, 3vw, 28px);
+    }
+
+    .display-wrap{
+      display:grid;
+      place-items:center;
+      gap: 14px;
+    }
+
+    .ring{
+      position: relative;
+      width: min(78vw, 520px);
+      aspect-ratio: 1 / 1;
+      display:grid;
+      place-items:center;
+      filter: drop-shadow(0 10px 25px rgba(0,0,0,.35));
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .ring svg{
+      width:100%; height:100%;
+      transform: rotate(-90deg);
+    }
+    .ring .shadow{
+      position:absolute; inset: 0;
+      border-radius: 50%;
+      background: radial-gradient(60% 60% at 50% 45%, rgba(255,255,255,.08), transparent 60%);
+      pointer-events:none;
+    }
+    .time{
+      position:absolute; inset:0;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      text-align:center;
+      gap: 10px;
+      padding: 12px;
+      user-select: none;
+    }
+    .time .big{
+      font-variant-numeric: tabular-nums;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: .02em;
+      font-size: clamp(48px, 16vw, 140px);
+      color: var(--fg);
+      text-shadow: 0 6px 30px rgba(0,0,0,.35);
+    }
+    .time .label{
+      font-size: clamp(12px, 2.5vw, 16px);
+      color: var(--muted);
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+    .pillbar{
+      height: 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,.06);
+      border: 1px solid rgba(255,255,255,.12);
+      overflow:hidden;
+      position:relative;
+    }
+    .pillbar > .fill{
+      position:absolute; left:0; top:0; bottom:0;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), #f59e0b, #ef4444);
+      transition: width .2s ease;
+    }
+
+    .controls, .input-row, .row{
+      display:flex; flex-wrap:wrap; gap: 10px;
+      align-items:center; justify-content:center;
+    }
+
+    button, .iconbtn{
+      appearance:none;
+      border:none; outline:none;
+      cursor:pointer;
+      padding: 12px 16px;
+      font-weight: 700;
+      color: var(--fg);
+      background: rgba(255,255,255,.08);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      transition: transform .06s ease, filter .2s ease, background .2s ease;
+      backdrop-filter: blur(6px);
+      -webkit-touch-callout: none;
+      user-select: none;
+    }
+    button:active{ transform: translateY(1px) scale(.99); }
+    button.primary{ background: color-mix(in oklab, var(--accent) 30%, rgba(255,255,255,.06)); border-color: color-mix(in oklab, var(--accent) 60%, rgba(255,255,255,.12)); }
+    button.warn{ background: color-mix(in oklab, var(--danger) 30%, rgba(255,255,255,.06)); border-color: color-mix(in oklab, var(--danger) 60%, rgba(255,255,255,.12)); }
+
+    .presets{ display:flex; flex-wrap: wrap; gap: 10px; justify-content:center; }
+    .preset{ padding:10px 12px; border-radius:12px; background: rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.12); color: var(--muted); font-weight:700; }
+    .preset strong{ color: var(--fg); }
+
+    input[type="number"]{
+      width: 140px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,.16);
+      background: rgba(255,255,255,.08);
+      color: var(--fg);
+      font-weight: 700;
+      text-align:center;
+      appearance: textfield;
+    }
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button{ -webkit-appearance: none; margin: 0; }
+
+    footer{
+      color: var(--muted);
+      text-align:center;
+      font-size: 12px;
+      opacity:.8;
+      margin-top: 6px;
+    }
+
+    .pulse-end{
+      animation: pulse 1.1s ease-in-out infinite;
+    }
+    @keyframes pulse{
+      0%{ box-shadow: 0 0 0 0 rgba(239,68,68,.45); }
+      70%{ box-shadow: 0 0 0 20px rgba(239,68,68,0); }
+      100%{ box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    }
+
+    @media (display-mode: standalone){
+      #fs { display:none; }
+    }
+
+    @media (max-width:380px){
+      .time .big{ font-size: 56px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="title">⏱️ Schul-Timer</div>
+      <div class="badges">
+        <div class="badge">Vollbild</div>
+        <div class="badge">iPhone & iPad</div>
+        <div class="badge">Farbig je Restzeit</div>
+      </div>
+    </header>
+
+    <section class="timer-card" id="card">
+      <div class="display-wrap">
+        <div class="ring" id="ring" role="button" aria-label="Tippen zum Pausieren/Weiter" title="Tippen zum Pausieren/Weiter">
+          <svg viewBox="0 0 320 320" aria-hidden="true">
+            <defs>
+              <filter id="glow"><feGaussianBlur stdDeviation="3.5" result="coloredBlur"/><feMerge><feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <circle cx="160" cy="160" r="140" stroke="rgba(255,255,255,.08)" stroke-width="22" fill="none"/>
+            <circle id="progress" cx="160" cy="160" r="140" stroke="var(--accent)" stroke-width="22" stroke-linecap="round" fill="none" stroke-dasharray="879" stroke-dashoffset="879" filter="url(#glow)"/>
+          </svg>
+          <div class="shadow"></div>
+          <div class="time">
+            <div class="label" id="status">Bereit</div>
+            <div class="big" id="time">00:00</div>
+          </div>
+        </div>
+
+        <div class="pillbar" aria-hidden="true">
+          <div class="fill" id="bar"></div>
+        </div>
+      </div>
+
+      <div class="presets" aria-label="Schnellstart">
+        <button class="preset" data-min="5"><strong>5</strong> Min</button>
+        <button class="preset" data-min="10"><strong>10</strong> Min</button>
+        <button class="preset" data-min="15"><strong>15</strong> Min</button>
+        <button class="preset" data-min="20"><strong>20</strong> Min</button>
+        <button class="preset" data-min="30"><strong>30</strong> Min</button>
+        <button class="preset" data-min="45"><strong>45</strong> Min</button>
+      </div>
+
+      <div class="input-row">
+        <input id="minutes" type="number" min="0" max="600" step="1" placeholder="Minuten" inputmode="numeric" />
+      </div>
+
+      <div class="controls">
+        <button id="start" class="primary">Start</button>
+        <button id="pause" disabled>Pause</button>
+        <button id="reset" class="warn" disabled>Reset</button>
+      </div>
+
+      <div class="row">
+        <button id="fs">Vollbild</button>
+        <button id="wake">Wach halten</button>
+        <button id="sound" class="primary">Ton</button>
+        <button id="vibrate">Vibrieren</button>
+      </div>
+    </section>
+
+    <footer>
+      Tipp: Zum Home-Bildschirm hinzufügen für echten Vollbild-Modus ohne Browser-UI.
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      const timeEl = document.getElementById('time');
+      const statusEl = document.getElementById('status');
+      const progress = document.getElementById('progress');
+      const bar = document.getElementById('bar');
+      const ring = document.getElementById('ring');
+      const card = document.getElementById('card');
+
+      const btnStart = document.getElementById('start');
+      const btnPause = document.getElementById('pause');
+      const btnReset = document.getElementById('reset');
+      const btnFS = document.getElementById('fs');
+      const btnWake = document.getElementById('wake');
+      const btnSound = document.getElementById('sound');
+      const btnVibrate = document.getElementById('vibrate');
+
+      const inputMin = document.getElementById('minutes');
+      document.querySelectorAll('.preset').forEach(b => b.addEventListener('click', () => {
+        inputMin.value = b.dataset.min;
+        startTimer(parseInt(b.dataset.min,10) * 60 * 1000);
+      }));
+
+      let raf = null;
+      let startedAt = 0;
+      let total = 0;
+      let remaining = 0;
+      let running = false;
+
+      // Single wakeLock variable (fix for previous duplicate declaration)
+      let wakeLock = null;
+
+      let useSound = true;
+      let useVibrate = false;
+
+      const audio = {
+        ctx: null,
+        init(){
+          if(this.ctx) return;
+          try{
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          }catch(e){ this.ctx = null; }
+        },
+        async beep(pattern=[200,200,200]){
+          if(!useSound || !this.ctx) return;
+          for(const dur of pattern){
+            const o = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            o.type = 'sine';
+            o.frequency.value = 880;
+            g.gain.value = 0.0001;
+            o.connect(g).connect(this.ctx.destination);
+            o.start();
+            const t = this.ctx.currentTime;
+            g.gain.exponentialRampToValueAtTime(0.15, t + 0.02);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + dur/1000 - 0.02);
+            await new Promise(r => setTimeout(r, dur));
+            o.stop();
+          }
+        }
+      };
+
+      function fmt(ms){
+        ms = Math.max(0, ms|0);
+        const s = Math.floor(ms/1000);
+        const hrs = Math.floor(s/3600);
+        const m = Math.floor((s%3600)/60);
+        const sec = s%60;
+        const pad = n => String(n).padStart(2,'0');
+        return hrs > 0 ? `${pad(hrs)}:${pad(m)}:${pad(sec)}` : `${pad(m)}:${pad(sec)}`;
+      }
+
+      function setAccentByRatio(r){
+        const hue = 10 + (145 - 10) * r;
+        document.documentElement.style.setProperty('--accent', `hsl(${hue} 85% 54%)`);
+      }
+
+      function updateUI(){
+        timeEl.textContent = fmt(remaining);
+        const ratio = total > 0 ? (remaining / total) : 0;
+        const circ = 2 * Math.PI * 140;
+        progress.setAttribute('stroke-dasharray', String(circ));
+        progress.setAttribute('stroke-dashoffset', String(circ * (1 - ratio)));
+        bar.style.width = `${(1 - ratio) * 100}%`;
+
+        setAccentByRatio(Math.max(0, Math.min(1, ratio)));
+
+        statusEl.textContent = running ? 'Läuft' : (remaining > 0 && remaining < total ? 'Pausiert' : 'Bereit');
+
+        if(remaining <= 0){
+          ring.style.setProperty('filter','drop-shadow(0 10px 28px rgba(239,68,68,.45))');
+          card.classList.add('pulse-end');
+        }else{
+          ring.style.removeProperty('filter');
+          card.classList.remove('pulse-end');
+        }
+      }
+
+      function tick(){
+        if(!running) return;
+        const now = performance.now();
+        const elapsed = now - startedAt;
+        startedAt = now;
+        remaining -= elapsed;
+        if(remaining <= 0){
+          remaining = 0;
+          running = false;
+          updateUI();
+          onFinish();
+          return;
+        }
+        updateUI();
+        raf = requestAnimationFrame(tick);
+      }
+
+      function startTimer(ms){
+        if(!ms || ms <= 0) return;
+        audio.init();
+        total = ms;
+        remaining = ms;
+        running = true;
+        startedAt = performance.now();
+        btnPause.disabled = false;
+        btnReset.disabled = false;
+        btnPause.textContent = 'Pause';
+        updateUI();
+        if(raf) cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(tick);
+      }
+
+      function pause(){
+        if(!running) return;
+        running = false;
+        if(raf) cancelAnimationFrame(raf);
+        updateUI();
+      }
+
+      function resume(){
+        if(running || remaining <= 0) return;
+        running = true;
+        startedAt = performance.now();
+        raf = requestAnimationFrame(tick);
+        updateUI();
+      }
+
+      function togglePauseResume(){
+        if(total <= 0 || remaining <= 0) return;
+        if(running){ pause(); btnPause.textContent = 'Weiter'; }
+        else { resume(); btnPause.textContent = 'Pause'; }
+      }
+
+      function reset(){
+        running = false;
+        if(raf) cancelAnimationFrame(raf);
+        total = 0; remaining = 0;
+        btnPause.disabled = true;
+        btnReset.disabled = true;
+        btnPause.textContent = 'Pause';
+        updateUI();
+      }
+
+      async function onFinish(){
+        statusEl.textContent = 'Fertig!';
+        setAccentByRatio(0);
+        if(useVibrate && 'vibrate' in navigator){
+          try{ navigator.vibrate([200,150,200,150,400]); }catch{}
+        }
+        await audio.beep([220,220,220,400]);
+      }
+
+      // Controls
+      btnStart.addEventListener('click', () => {
+        const mins = parseInt(inputMin.value, 10);
+        const ms = (Number.isFinite(mins) ? mins : 0) * 60 * 1000;
+        if(ms > 0) startTimer(ms);
+      });
+      btnPause.addEventListener('click', togglePauseResume);
+      btnReset.addEventListener('click', reset);
+
+      // Tap-to-pause/resume on the ring / time
+      ring.addEventListener('click', togglePauseResume);
+
+      // Fullscreen
+      async function toggleFullscreen(){
+        const el = document.documentElement;
+        const canFS = !!(document.fullscreenEnabled && el.requestFullscreen);
+        const isStandalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+        if(canFS){
+          try{
+            if(!document.fullscreenElement) await el.requestFullscreen();
+            else await document.exitFullscreen();
+          }catch(e){
+            alert('Konnte den Vollbildmodus nicht starten. Auf iPhone/iPad funktioniert echter Vollbild am besten, wenn die Seite zum Home-Bildschirm hinzugefügt wurde.');
+          }
+        }else if(!isStandalone){
+          alert('Auf iPhone/iPad erlaubt Safari den Vollbildmodus hier nicht. Tipp: Öffne die Seite in Safari und wähle „Zum Home-Bildschirm“ – dann startet die App automatisch im Vollbild.');
+        }
+      }
+      btnFS.addEventListener('click', toggleFullscreen);
+
+      // Wake Lock / keep awake
+      async function toggleWake(){
+        if(!('wakeLock' in navigator)){
+          alert('Bildschirm-Wachhalten wird von diesem Browser nicht unterstützt. Tipp: Zum Home-Bildschirm hinzufügen.');
+          return;
+        }
+        if(wakeLock){
+          try{ await wakeLock.release(); }catch{}
+          wakeLock = null;
+          btnWake.classList.remove('primary');
+          btnWake.textContent = 'Wach halten';
+          return;
+        }
+        try{
+          wakeLock = await navigator.wakeLock.request('screen');
+          btnWake.classList.add('primary');
+          btnWake.textContent = 'Wach halten ✓';
+          wakeLock.addEventListener('release', () => {
+            btnWake.classList.remove('primary');
+            btnWake.textContent = 'Wach halten';
+            wakeLock = null;
+          });
+        }catch(e){
+          alert('Konnte den Bildschirm nicht wach halten. Versuche es erneut oder füge die Seite zum Home-Bildschirm hinzu.');
+        }
+      }
+      btnWake.addEventListener('click', toggleWake);
+
+      // Sound / Vibrate toggles
+      btnSound.addEventListener('click', () => {
+        useSound = !useSound;
+        btnSound.classList.toggle('primary', useSound);
+        btnSound.textContent = useSound ? 'Ton' : 'Ton aus';
+      });
+      btnVibrate.addEventListener('click', () => {
+        useVibrate = !useVibrate;
+        btnVibrate.classList.toggle('primary', useVibrate);
+        btnVibrate.textContent = useVibrate ? 'Vibrieren ✓' : 'Vibrieren';
+      });
+
+      // Initialize UI
+      updateUI();
+    })();
+  </script>
+</body>
+</html>
